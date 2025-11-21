@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>와일드리프트 스펠 타이머</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        background: #f4f4f4;
+        margin: 20px;
+      }
+      .role {
+        background: white;
+        padding: 10px;
+        border-radius: 10px;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        margin: 10px;
+        display: inline-block;
+        width: 200px;
+        vertical-align: top;
+      }
+      .role h3 {
+        margin: 0 0 10px;
+      }
+      select,
+      button {
+        margin: 3px 0;
+        padding: 5px;
+        font-size: 0.9em;
+        cursor: pointer;
+      }
+      .timer {
+        font-size: 0.9em;
+        margin-top: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>와일드리프트 스펠 타이머</h1>
+    <button id="startBtn">게임 시작</button>
+    <button id="endBtn">게임 종료</button>
+    <span id="gameClock">게임 시간: 00:00</span>
+
+    <div id="roles"></div>
+
+    <script>
+      window.onload = function () {
+        const SPELLS = [
+          { id: "Flash", label: "점멸", cd: 150 },
+          { id: "Ghost", label: "유체화", cd: 90 },
+          { id: "Ignite", label: "점화", cd: 90 },
+          { id: "Exhaust", label: "탈진", cd: 105 },
+          { id: "Heal", label: "회복", cd: 120 },
+          { id: "Barrier", label: "방어막", cd: 90 },
+          { id: "Smite", label: "강타", cd: 10 },
+          { id: "Cleanse", label: "정화", cd: 90 },
+          { id: "Teleport", label: "텔레포트", cd: 360 },
+        ];
+        const ROLES = ["탑", "정글", "미드", "원딜", "서폿"];
+
+        let gameStart = null;
+        let timerId = null;
+
+        function formatTime(sec) {
+          sec = Math.max(0, Math.floor(sec));
+          let m = String(Math.floor(sec / 60)).padStart(2, "0");
+          let s = String(sec % 60).padStart(2, "0");
+          return m + ":" + s;
+        }
+
+        const gameClockEl = document.getElementById("gameClock");
+
+        const defaultSpells = {
+          정글: ["Smite", "Flash"],
+          서폿: ["Heal", "Flash"],
+          탑: ["Teleport", "Flash"],
+          미드: ["Ignite", "Flash"],
+          원딜: ["Ghost", "Flash"],
+        };
+
+        // 게임 시작
+        document.getElementById("startBtn").onclick = () => {
+          gameStart = Date.now();
+          if (timerId) clearInterval(timerId);
+          timerId = setInterval(updateClock, 500);
+        };
+
+        // 게임 종료 → 모든 스펠 + 타이머 초기화
+        document.getElementById("endBtn").onclick = () => {
+          gameStart = null;
+          if (timerId) clearInterval(timerId);
+          gameClockEl.textContent = "게임 시간: 00:00";
+
+          document.querySelectorAll(".role").forEach((roleBox) => {
+            const roleName = roleBox.querySelector("h3").textContent;
+            const defaults = defaultSpells[roleName];
+            const selects = roleBox.querySelectorAll("select");
+
+            // 스펠 기본값으로 초기화
+            selects.forEach((sel, i) => {
+              if (defaults && defaults[i]) sel.value = defaults[i];
+              else sel.selectedIndex = 0;
+            });
+
+            // 타이머 초기화
+            roleBox.querySelectorAll(".timer").forEach((t) => {
+              t.textContent = "";
+              t.dataset.ready = null;
+            });
+          });
+        };
+
+        function updateClock() {
+          if (!gameStart) return;
+          let elapsed = (Date.now() - gameStart) / 1000;
+          gameClockEl.textContent = "게임 시간: " + formatTime(elapsed);
+        }
+
+        function createRole(role) {
+          let box = document.createElement("div");
+          box.className = "role";
+          box.innerHTML = `<h3>${role}</h3>`;
+
+          [0, 1].forEach((num) => {
+            let select = document.createElement("select");
+            SPELLS.forEach((sp) => {
+              let opt = document.createElement("option");
+              opt.value = sp.id;
+              opt.textContent = sp.label;
+              select.appendChild(opt);
+            });
+            if (defaultSpells[role] && defaultSpells[role][num]) {
+              select.value = defaultSpells[role][num];
+            }
+
+            let btnUse = document.createElement("button");
+            btnUse.textContent = "사용";
+
+            let btnReset = document.createElement("button");
+            btnReset.textContent = "초기화";
+            btnReset.title = "타이머 초기화";
+            btnReset.style.backgroundColor = "#f0ad4e";
+            btnReset.style.color = "white";
+            btnReset.style.border = "none";
+            btnReset.style.borderRadius = "5px";
+            btnReset.style.padding = "3px 6px";
+            btnReset.style.marginLeft = "5px";
+            btnReset.style.cursor = "pointer";
+
+            let timer = document.createElement("div");
+            timer.className = "timer";
+
+            // 스펠 사용
+            btnUse.onclick = () => {
+              if (!gameStart) {
+                alert("게임 시작을 먼저 눌러주세요");
+                return;
+              }
+              let spell = SPELLS.find((s) => s.id === select.value);
+              let now = (Date.now() - gameStart) / 1000;
+              let ready = now + spell.cd;
+              timer.dataset.ready = ready;
+            };
+
+            // 초기화 → 타이머만 비우기, 스펠 선택은 그대로
+            btnReset.onclick = () => {
+              timer.dataset.ready = null;
+              timer.textContent = "";
+            };
+
+            box.appendChild(select);
+            box.appendChild(btnUse);
+            box.appendChild(btnReset);
+            box.appendChild(timer);
+          });
+
+          return box;
+        }
+
+        let rolesDiv = document.getElementById("roles");
+        ROLES.forEach((r) => rolesDiv.appendChild(createRole(r)));
+
+        // 쿨타임 갱신
+        setInterval(() => {
+          if (!gameStart) return;
+          document.querySelectorAll(".timer").forEach((t) => {
+            if (t.dataset.ready) {
+              let now = (Date.now() - gameStart) / 1000;
+              let left = t.dataset.ready - now;
+              let spellName = t.previousSibling.previousSibling.value;
+              if (left > 0) {
+                t.textContent = `${spellName} → ${formatTime(
+                  t.dataset.ready
+                )}에 가능 (${formatTime(left)} 남음)`;
+              }
+            }
+          });
+        }, 1000);
+      };
+    </script>
+  </body>
+</html>
